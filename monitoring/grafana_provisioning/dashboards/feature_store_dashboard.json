@@ -1,0 +1,185 @@
+{
+  "title": "Feature Store Health",
+  "uid": "feature-store-health",
+  "version": 1,
+  "schemaVersion": 38,
+  "refresh": "5m",
+  "time": { "from": "now-7d", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Feature Computation Runtime (seconds)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "postgres-feature-store" },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "postgres-feature-store" },
+          "rawQuery": true,
+          "rawSql": "SELECT recorded_at AS time, MAX(CASE WHEN feature_view = 'user_features' THEN metric_value END) AS \"user_features\", MAX(CASE WHEN feature_view = 'product_features' THEN metric_value END) AS \"product_features\" FROM feature_metrics WHERE metric_name = 'computation_runtime_seconds' AND $__timeFilter(recorded_at) GROUP BY recorded_at ORDER BY time",
+          "format": "time_series",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": { "mode": "palette-classic" }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Null Rate per Feature Column (last 24h avg)",
+      "type": "bargauge",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "postgres-feature-store" },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "postgres-feature-store" },
+          "rawQuery": true,
+          "rawSql": "SELECT metric_name AS \"metric\", AVG(metric_value) AS \"null_rate\" FROM feature_metrics WHERE metric_name LIKE 'null_rate_%' AND recorded_at > NOW() - INTERVAL '24 hours' GROUP BY metric_name ORDER BY metric_name",
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"] },
+        "orientation": "horizontal",
+        "displayMode": "gradient"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 0.05,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 0.01 },
+              { "color": "red", "value": 0.02 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Redis Memory Usage",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "postgres", "uid": "postgres-feature-store" },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "postgres-feature-store" },
+          "rawQuery": true,
+          "rawSql": "SELECT recorded_at AS time, metric_value AS \"redis_memory_bytes\" FROM feature_metrics WHERE metric_name = 'redis_memory_bytes' AND feature_view = 'user_features' AND $__timeFilter(recorded_at) ORDER BY time",
+          "format": "time_series",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": { "mode": "fixed", "fixedColor": "blue" }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Feature Freshness (hours since last materialization)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "postgres", "uid": "postgres-feature-store" },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "postgres-feature-store" },
+          "rawQuery": true,
+          "rawSql": "SELECT recorded_at AS time, MAX(CASE WHEN feature_view = 'user_features' THEN metric_value END) AS \"user_features\", MAX(CASE WHEN feature_view = 'product_features' THEN metric_value END) AS \"product_features\" FROM feature_metrics WHERE metric_name = 'freshness_hours' AND $__timeFilter(recorded_at) GROUP BY recorded_at ORDER BY time",
+          "format": "time_series",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h",
+          "color": { "mode": "palette-classic" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 12 },
+              { "color": "red", "value": 25 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Airflow DAG Success Rate (last 30 runs)",
+      "type": "gauge",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "datasource": { "type": "postgres", "uid": "postgres-feature-store" },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "postgres-feature-store" },
+          "rawQuery": true,
+          "rawSql": "SELECT ROUND(100.0 * SUM(CASE WHEN state = 'success' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS \"success_rate\" FROM (SELECT state FROM dag_run WHERE dag_id = 'feature_store_daily' ORDER BY execution_date DESC LIMIT 30) t",
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"] }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 80 },
+              { "color": "green", "value": 95 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Total Feature Rows",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "datasource": { "type": "postgres", "uid": "postgres-feature-store" },
+      "targets": [
+        {
+          "datasource": { "type": "postgres", "uid": "postgres-feature-store" },
+          "rawQuery": true,
+          "rawSql": "SELECT 'Users' AS metric, COUNT(DISTINCT user_id) AS value FROM transactions UNION ALL SELECT 'Products' AS metric, COUNT(DISTINCT product_id) AS value FROM transactions UNION ALL SELECT 'Transactions (90d)' AS metric, COUNT(*) AS value FROM transactions WHERE timestamp >= NOW() - INTERVAL '90 days'",
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "options": {
+        "reduceOptions": { "calcs": ["lastNotNull"] },
+        "orientation": "horizontal",
+        "textMode": "auto",
+        "colorMode": "background"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [{ "color": "blue", "value": null }]
+          }
+        }
+      }
+    }
+  ]
+}

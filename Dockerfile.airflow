@@ -1,0 +1,27 @@
+FROM apache/spark:3.5.3 AS spark_base
+
+FROM apache/airflow:2.9.0
+
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends default-jdk procps \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy Spark distribution from the official Spark image already in Docker cache.
+# This avoids downloading PySpark (317 MB) from PyPI — Docker copies it locally.
+COPY --from=spark_base /opt/spark /opt/spark
+
+ENV JAVA_HOME=/usr/lib/jvm/default-java
+ENV SPARK_HOME=/opt/spark
+ENV PYTHONPATH="${SPARK_HOME}/python:${SPARK_HOME}/python/lib/py4j-0.10.9.7-src.zip"
+ENV PATH="${PATH}:${SPARK_HOME}/bin"
+
+USER airflow
+RUN pip install --no-cache-dir --default-timeout=180 \
+    "feast[redis]==0.40.0" \
+    "great-expectations==0.18.0" \
+    "boto3==1.34.0" \
+    "kafka-python==2.0.2" \
+    "pandas" \
+    "psycopg2-binary" \
+    "python-dotenv"

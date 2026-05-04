@@ -1,0 +1,22 @@
+{
+  "features": [
+    "user_features__purchase_count_30d",
+    "user_features__total_spend_30d",
+    "user_features__avg_order_value_30d",
+    "user_features__purchase_count_7d",
+    "user_features__total_spend_7d",
+    "user_features__days_since_purchase",
+    "user_features__unique_categories_30d",
+    "product_features__purchase_count_30d",
+    "product_features__avg_sale_price",
+    "product_features__unique_buyers_30d"
+  ],
+  "feature_views": [
+    "user_features",
+    "product_features"
+  ],
+  "auc": 0.6646,
+  "n_training": 40000,
+  "n_test": 10000,
+  "trained_on": "2026-05-04 12:38:50.831609"
+}

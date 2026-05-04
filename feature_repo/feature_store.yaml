@@ -1,0 +1,12 @@
+project: ml_feature_store
+provider: local
+registry:
+  registry_type: sql
+  path: postgresql+psycopg2://feast:feast123@${POSTGRES_HOST}:5432/featurestore
+  cache_ttl_seconds: 60
+online_store:
+  type: redis
+  connection_string: "${REDIS_HOST}:6379"
+offline_store:
+  type: file
+entity_key_serialization_version: 2
